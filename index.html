@@ -85,6 +85,11 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
 .btn.danger { color: var(--danger); }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.form-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.form-actions .btn { flex: 1 1 120px; }
+#form { scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
+#form.editing, .item.editing { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .list { display: flex; flex-direction: column; gap: 10px; }
 .item { display: grid; grid-template-columns: 40px 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
 .item.notified { background: var(--warn-soft); }
@@ -163,8 +168,11 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
   </div>
 
   <section id="viewList" class="wrap" style="gap:14px;padding:0;">
-    <form id="form" class="card" autocomplete="off">
-      <h2>대기자 등록</h2>
+    <form id="form" class="card" autocomplete="off" tabindex="-1">
+      <div class="form-head">
+        <h2 id="formTitle">대기자 등록</h2>
+        <span id="editBadge" class="chip warn" hidden>수정 중</span>
+      </div>
       <div class="search-wrap" id="searchWrap">
         <label for="fSearch">회원 빠른 검색 (이름 · 보호자 · 번호 뒷자리)
           <input id="fSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="30" placeholder="예) 보리 / 5678" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchResults">
@@ -205,7 +213,11 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
         </label>
       </div>
       <label for="fMemo">메모 (선택)<textarea id="fMemo" rows="2" maxlength="60" enterkeyhint="enter" placeholder="예) 클리핑 짧게, 겁이 많아요"></textarea></label>
-      <button id="btnRegister" class="btn primary" type="button">대기자 등록</button>
+      <div id="formActions" class="form-actions">
+        <button id="btnRegister" class="btn primary" type="button">대기자 등록</button>
+        <button id="btnSaveEdit" class="btn primary" type="button" hidden>수정 저장</button>
+        <button id="btnCancelEdit" class="btn" type="button" hidden>취소</button>
+      </div>
       <div id="formMsg" class="note" role="status"></div>
     </form>
     <div id="list" class="list"></div>
@@ -263,7 +275,8 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     connError: null,
     lastSync: 0,
     listSig: "",
-    rcptSig: ""
+    rcptSig: "",
+    editingId: null
   };
   var armed = {};
   var busy = {};
@@ -570,7 +583,7 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     var all = sorted();
     var waiting = all.filter(function (i) { return i.status === "wait"; });
     $("waitCount").textContent = waiting.length;
-    var sig = buildSig(all) + "|" + Object.keys(armed).sort().join(",") + "|" + (state.connError ? "E" : "0");
+    var sig = buildSig(all) + "|" + Object.keys(armed).sort().join(",") + "|" + (state.connError ? "E" : "0") + "|" + (state.editingId || "");
     if (!force && sig === state.listSig) return;
     state.listSig = sig;
 
@@ -585,7 +598,7 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     all.forEach(function (it) {
       var isWait = it.status === "wait";
       if (isWait) n++;
-      var row = el("div", "item" + (it.status === "notified" ? " notified" : it.status === "booked" ? " booked" : ""));
+      var row = el("div", "item" + (it.status === "notified" ? " notified" : it.status === "booked" ? " booked" : "") + (state.editingId === it.id ? " editing" : ""));
       row.appendChild(el("div", "no", isWait ? String(n) : "·"));
       var main = el("div", "main");
       main.appendChild(el("div", "name", it.dog || "(이름 없음)"));
@@ -605,6 +618,9 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
       var cp = el("button", "btn small", "번호 복사"); cp.type = "button";
       cp.onclick = function () { copy(fmtPhone(it.phone), "번호를 복사했어요"); };
       act.appendChild(cp);
+      var ed = el("button", "btn small", "수정"); ed.type = "button";
+      ed.onclick = function () { enterEditMode(it.id); };
+      act.appendChild(ed);
       if (it.status !== "booked") {
         var bk = el("button", "btn small", "예약완료"); bk.type = "button";
         bk.onclick = async function () {
@@ -953,6 +969,131 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
   }
   $("btnRegister").addEventListener("click", function () { registerWaitlist(); });
 
+  /* ---------- 대기자 수정 (기존 행의 id·status·created_at·notified_at 은 건드리지 않음) ---------- */
+  function setSelectValue(sel, val) {
+    val = val == null ? "" : String(val);
+    if (!val) {
+      var first = sel.options[0];
+      sel.value = first ? (first.value != null ? first.value : first.textContent) : "";
+      return;
+    }
+    var found = null;
+    for (var i = 0; i < sel.options.length; i++) {
+      var o = sel.options[i];
+      var ov = o.value != null ? String(o.value) : String(o.textContent || "");
+      if (ov === val) { found = o; break; }
+    }
+    if (!found) {
+      found = document.createElement("option");
+      found.textContent = val;
+      found.value = val;
+      sel.appendChild(found);
+    }
+    sel.value = found.value != null ? found.value : found.textContent;
+  }
+  function fillBreedValue(breed) {
+    var sel = $("fBreed");
+    if (breed) { selectBreedOption(breed); return; }
+    var empty = null;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (String(sel.options[i].value) === "") { empty = sel.options[i]; break; }
+    }
+    if (!empty) {
+      empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "(견종 없음)";
+      sel.appendChild(empty);
+    }
+    sel.value = "";
+  }
+  function enterEditMode(id) {
+    var it = state.items.find(function (x) { return x.id === id; });
+    if (!it) return;
+    state.editingId = id;
+    $("formTitle").textContent = "대기자 정보 수정";
+    $("editBadge").hidden = false;
+    $("form").classList.add("editing");
+    $("btnRegister").hidden = true;
+    $("btnSaveEdit").hidden = false;
+    $("btnCancelEdit").hidden = false;
+    $("fDog").value = it.dog || "";
+    fillBreedValue(it.breed || "");
+    $("fPhone").value = fmtPhone(it.phone);
+    setSelectValue($("fService"), it.service || "");
+    setSelectValue($("fStaff"), it.staff || "무관");
+    setSelectValue($("fDay"), it.day || "무관");
+    setSelectValue($("fTime"), it.time || "무관");
+    $("fMemo").value = it.memo || "";
+    $("formMsg").textContent = "";
+    dupOk = false;
+    clearTimeout(searchState.timer);
+    searchState.seq++;
+    $("fSearch").value = "";
+    closeSearch();
+    renderList(true);
+    try { $("form").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    try { $("form").focus({ preventScroll: true }); } catch (e) { try { $("form").focus(); } catch (e2) {} }
+  }
+  function exitEditMode() {
+    state.editingId = null;
+    $("formTitle").textContent = "대기자 등록";
+    $("editBadge").hidden = true;
+    $("form").classList.remove("editing");
+    $("btnRegister").hidden = false;
+    $("btnSaveEdit").hidden = true;
+    $("btnCancelEdit").hidden = true;
+    $("formMsg").textContent = "";
+    $("fDog").value = "";
+    $("fPhone").value = "";
+    $("fMemo").value = "";
+    dupOk = false;
+    renderList(true);
+  }
+  async function saveEdit() {
+    if (formBusy) return;
+    var id = state.editingId;
+    if (!id) return;
+    var msg = $("formMsg");
+    var dogName = $("fDog").value.trim(), ph = digits($("fPhone").value);
+    if (!dogName) { msg.textContent = "아이 이름을 입력해 주세요."; return; }
+    if (ph.length < 10 || ph.length > 11) { msg.textContent = "전화번호를 확인해 주세요. 숫자 10~11자리예요."; return; }
+    var svc = $("fService").value;
+    /* 중복 체크는 수정 중인 자기 자신(id)을 제외한다 */
+    var dup = state.items.some(function (i) { return i.id !== id && digits(i.phone) === ph && i.service === svc && i.status === "wait"; });
+    if (dup && !dupOk) {
+      msg.textContent = "같은 번호가 같은 서비스로 이미 대기 중이에요. 그래도 저장하려면 한 번 더 누르세요.";
+      dupOk = true; return;
+    }
+    dupOk = false;
+    var patch = {
+      dog: dogName, breed: $("fBreed").value, phone: ph, service: svc,
+      staff: $("fStaff").value, day: $("fDay").value, time: $("fTime").value,
+      memo: $("fMemo").value.replace(/\s*\n+\s*/g, " ").trim()
+    };
+    formBusy = true; msg.textContent = "저장 중…";
+    try {
+      await api("PATCH", "?id=eq." + encodeURIComponent(id), patch);
+      var it = state.items.find(function (x) { return x.id === id; });
+      if (it) {
+        it.dog = patch.dog; it.breed = patch.breed; it.phone = patch.phone; it.service = patch.service;
+        it.staff = patch.staff; it.day = patch.day; it.time = patch.time; it.memo = patch.memo;
+      }
+      exitEditMode();
+      toast("대기자 정보를 수정했어요");
+      renderAll(true);
+      syncNow();
+    } catch (err) {
+      if (err.authError) { forceLogout(err.message); return; }
+      msg.textContent = "저장하지 못했어요: " + (err.code ? err.code + " · " : "") + (err.message || "");
+      if (isConnError(err)) { state.connError = err; renderAll(true); }
+      toast("수정 실패");
+    } finally {
+      formBusy = false;
+    }
+  }
+  $("btnSaveEdit").addEventListener("click", function () { saveEdit(); });
+  $("btnCancelEdit").addEventListener("click", function () { if (!formBusy) exitEditMode(); });
+
   /* ---------- notify (취소자리 안내) ---------- */
   function dateParts() {
     var v = $("nWhen").value;
@@ -1107,6 +1248,7 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     syncNow();
   }
   function resetLocalData() {
+    if (state.editingId) exitEditMode();
     state.items = [];
     armed = {};
     state.listSig = ""; state.rcptSig = "";
