@@ -114,6 +114,15 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
 .lock-card .note { text-align: center; }
 .lock-card label { text-align: left; }
 .auth-err { min-height: 20px; font-size: 13px; font-weight: 700; color: var(--danger); }
+/* 회원 빠른 검색 */
+.search-wrap { position: relative; }
+.search-results { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); z-index: 15; max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.search-item { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; padding: 10px 12px; min-height: 44px; cursor: pointer; }
+.search-item:first-child { border-top: 0; }
+.search-item.active, .search-item:hover, .search-item:focus-visible { background: var(--accent-soft); }
+.si-name { font-weight: 700; overflow-wrap: anywhere; }
+.si-sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.search-empty { display: flex; align-items: center; padding: 10px 12px; min-height: 44px; font-size: 13px; color: var(--muted); }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: up .2s ease-out; } @keyframes up { from { opacity: 0; transform: translate(-50%, 8px); } } }
 </style>
@@ -155,6 +164,12 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
   <section id="viewList" class="wrap" style="gap:14px;padding:0;">
     <form id="form" class="card" autocomplete="off">
       <h2>대기자 등록</h2>
+      <div class="search-wrap" id="searchWrap">
+        <label for="fSearch">회원 빠른 검색 (이름 · 보호자 · 번호 뒷자리)
+          <input id="fSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="30" placeholder="예) 보리 / 5678" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchResults">
+        </label>
+        <div id="searchResults" class="search-results" role="listbox" aria-label="회원 검색 결과" hidden></div>
+      </div>
       <div class="grid2">
         <label for="fDog">아이 이름<input id="fDog" required maxlength="20" placeholder="예) 보리"></label>
         <label for="fBreed">견종
@@ -229,6 +244,7 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
   var SUPA_URL = "https://cpgqowtzykjfmlpjgmmr.supabase.co";
   var SUPA_KEY = "sb_publishable_o28aKgsBNFdwztkjdbT24g_SCDd3cRD";
   var TABLE_URL = SUPA_URL + "/rest/v1/waitlist";
+  var MEMBERS_URL = SUPA_URL + "/rest/v1/members";
 
   var AUTH_URL = SUPA_URL + "/auth/v1";
   var SESSION_KEY = "sp_web_session_v1";
@@ -670,6 +686,221 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     }
   }
 
+  /* ---------- 회원 빠른 검색 & 자동 완성 (로그인 토큰 필수) ---------- */
+  var searchState = { timer: null, seq: 0, rows: [], active: -1, btns: [], open: false };
+
+  function searchTerm(raw) {
+    var s = String(raw == null ? "" : raw);
+    /* PostgREST or=() 문법을 깨뜨리는 문자(콤마·괄호·따옴표·* 등)는 공백으로 치환 */
+    s = s.replace(/[^0-9A-Za-z\uAC00-\uD7A3\u3131-\u318E\s-]/g, " ");
+    s = s.replace(/\s+/g, " ").trim();
+    return s.slice(0, 30);
+  }
+
+  function buildMembersQuery(term) {
+    var parts = [];
+    function add(col, val) {
+      if (!val) return;
+      var p = col + ".ilike.*" + encodeURIComponent(val) + "*";
+      if (parts.indexOf(p) < 0) parts.push(p);
+    }
+    add("dog", term);
+    add("owner", term);
+    add("phone", term);
+    var d = digits(term);
+    if (d && d !== term) add("phone", d);
+    if (d && d.length >= 10 && d.length <= 11) {
+      var f = fmtPhone(d);
+      if (f !== term && f !== d) add("phone", f);
+    }
+    return "?select=id,dog,breed,owner,phone,memo&or=(" + parts.join(",") + ")&limit=15";
+  }
+
+  async function fetchMembers(term, retried) {
+    var token = await validAccessToken(false);
+    var headers = { "apikey": SUPA_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" };
+    var res;
+    try {
+      res = await fetch(MEMBERS_URL + buildMembersQuery(term), { method: "GET", headers: headers, cache: "no-store" });
+    } catch (e) {
+      var ne = new Error("네트워크에 연결할 수 없어요.");
+      ne.network = true;
+      throw ne;
+    }
+    if (res.status === 401 && !retried) {
+      await refreshSession();
+      return fetchMembers(term, true);
+    }
+    var text = await res.text();
+    var data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+    if (!res.ok) {
+      var err = new Error((data && (data.message || data.msg)) || ("HTTP " + res.status));
+      err.status = res.status;
+      err.code = data && (data.code || data.error_code);
+      throw err;
+    }
+    return Array.isArray(data) ? data : [];
+  }
+
+  function setSearchExpanded(open) {
+    searchState.open = open;
+    $("fSearch").setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open) $("fSearch").removeAttribute("aria-activedescendant");
+  }
+  function closeSearch() {
+    var box = $("searchResults");
+    box.hidden = true; box.textContent = "";
+    searchState.rows = []; searchState.btns = []; searchState.active = -1;
+    setSearchExpanded(false);
+  }
+  function showSearchMessage(text) {
+    var box = $("searchResults");
+    box.textContent = "";
+    searchState.rows = []; searchState.btns = []; searchState.active = -1;
+    box.appendChild(el("div", "search-empty", text));
+    box.hidden = false;
+    setSearchExpanded(true);
+  }
+  function setActiveResult(i) {
+    var n = searchState.btns.length;
+    if (i < 0) i = 0;
+    if (i > n - 1) i = n - 1;
+    searchState.active = i;
+    for (var k = 0; k < n; k++) {
+      if (k === i) searchState.btns[k].classList.add("active");
+      else searchState.btns[k].classList.remove("active");
+    }
+    if (searchState.btns[i]) {
+      $("fSearch").setAttribute("aria-activedescendant", searchState.btns[i].id);
+      try { searchState.btns[i].scrollIntoView({ block: "nearest" }); } catch (e) {}
+    }
+  }
+  function renderSearchResults(rows) {
+    var box = $("searchResults");
+    box.textContent = "";
+    searchState.rows = rows; searchState.btns = []; searchState.active = -1;
+    if (!rows.length) {
+      showSearchMessage("검색 결과가 없어요. 이름이나 번호를 다시 확인해 주세요.");
+      return;
+    }
+    rows.forEach(function (r, idx) {
+      var b = el("button", "search-item");
+      b.type = "button"; b.id = "srOpt" + idx;
+      b.setAttribute("role", "option");
+      var name = String(r.dog || "").trim() || "(이름 없음)";
+      b.appendChild(el("span", "si-name", name + (r.breed && String(r.breed).trim() ? " · " + String(r.breed).trim() : "")));
+      var bits = [];
+      if (r.owner && String(r.owner).trim()) bits.push("보호자 " + String(r.owner).trim());
+      if (r.phone && digits(r.phone)) bits.push(fmtPhone(r.phone));
+      if (r.memo && String(r.memo).trim()) bits.push(String(r.memo).trim());
+      b.appendChild(el("span", "si-sub", bits.join(" · ") || "저장된 정보 없음"));
+      b.onclick = function () { pickMember(r); };
+      box.appendChild(b);
+      searchState.btns.push(b);
+    });
+    box.hidden = false;
+    setSearchExpanded(true);
+  }
+
+  function selectBreedOption(breed) {
+    var sel = $("fBreed"), norm = breed.replace(/\s+/g, "");
+    var found = null;
+    for (var i = 0; i < sel.options.length; i++) {
+      var o = sel.options[i];
+      var label = String(o.textContent || "").trim();
+      if (label === breed) { found = o; break; }
+      if (!found && label.replace(/\s+/g, "") === norm && label !== "기타") found = o;
+    }
+    if (!found) {
+      found = document.createElement("option");
+      found.textContent = breed;
+      found.value = breed;
+      sel.appendChild(found);
+    }
+    sel.value = found.value != null ? found.value : found.textContent;
+  }
+
+  function pickMember(r) {
+    var dog = String(r.dog || "").trim();
+    if (dog) $("fDog").value = dog;
+    var breed = String(r.breed || "").trim();
+    if (breed) selectBreedOption(breed);
+    if (r.phone && digits(r.phone)) $("fPhone").value = fmtPhone(r.phone);
+    var memoBits = [];
+    if (r.memo && String(r.memo).trim()) memoBits.push(String(r.memo).trim());
+    var owner = String(r.owner || "").trim();
+    if (owner && owner !== dog) memoBits.push("보호자: " + owner);
+    $("fMemo").value = memoBits.join(" / ").slice(0, 60);
+    $("formMsg").textContent = "";
+    clearTimeout(searchState.timer);
+    searchState.seq++;
+    closeSearch();
+    $("fSearch").value = "";
+    toast("회원 정보를 채웠어요");
+    try { $("fService").focus(); } catch (e) {}
+  }
+
+  function searchErrorText(err) {
+    if (err && (err.status === 404 || err.status === 401 || err.status === 403 || err.code === "PGRST205" || err.code === "42501")) {
+      return "회원 목록을 불러올 수 없어요. 관리자에게 알려 주세요. (" + (err.code || err.status || "") + ")";
+    }
+    if (err && err.network) return "인터넷에 연결할 수 없어요. 연결을 확인한 뒤 다시 입력해 주세요.";
+    return "검색하지 못했어요: " + ((err && (err.code || err.message)) || "오류");
+  }
+
+  function scheduleSearch() {
+    clearTimeout(searchState.timer);
+    var term = searchTerm($("fSearch").value);
+    if (!term) { searchState.seq++; closeSearch(); return; }
+    var seq = ++searchState.seq;
+    searchState.timer = setTimeout(async function () {
+      if (seq !== searchState.seq || !state.authed) return;
+      showSearchMessage("검색 중…");
+      try {
+        var rows = await fetchMembers(term, false);
+        if (seq !== searchState.seq) return;
+        renderSearchResults(rows);
+      } catch (err) {
+        if (seq !== searchState.seq) return;
+        if (err && err.authError) { forceLogout(err.message); return; }
+        showSearchMessage(searchErrorText(err));
+      }
+    }, 250);
+  }
+
+  $("fSearch").addEventListener("input", scheduleSearch);
+  $("fSearch").addEventListener("search", scheduleSearch);
+  $("fSearch").addEventListener("focus", function () {
+    if (searchTerm($("fSearch").value) && $("searchResults").hidden) scheduleSearch();
+  });
+  $("fSearch").addEventListener("keydown", function (e) {
+    var key = e.key || "";
+    var hasResults = searchState.rows.length > 0;
+    if (key === "ArrowDown" && hasResults) {
+      e.preventDefault();
+      setActiveResult(searchState.active + 1);
+    } else if (key === "ArrowUp" && hasResults) {
+      e.preventDefault();
+      setActiveResult(searchState.active <= 0 ? 0 : searchState.active - 1);
+    } else if (key === "Enter") {
+      if (hasResults) {
+        e.preventDefault();
+        pickMember(searchState.rows[searchState.active >= 0 ? searchState.active : 0]);
+      } else if (searchTerm($("fSearch").value) || searchState.open) {
+        e.preventDefault();
+      }
+    } else if (key === "Escape") {
+      if (searchState.open) { e.preventDefault(); closeSearch(); }
+    }
+  });
+  document.addEventListener("click", function (e) {
+    if (!searchState.open) return;
+    var w = $("searchWrap");
+    if (w && e && e.target && w.contains(e.target)) return;
+    closeSearch();
+  });
+
   /* ---------- register form ---------- */
   var formBusy = false;
   $("fPhone").addEventListener("input", function (e) { e.target.value = fmtPhone(e.target.value); });
@@ -871,6 +1102,10 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     state.pendingSync = false; state.pendingManual = false;
     $("list").textContent = "";
     $("rcpts").textContent = "";
+    clearTimeout(searchState.timer);
+    searchState.seq++;
+    $("fSearch").value = "";
+    closeSearch();
   }
   function forceLogout(msg) {
     clearSession();
