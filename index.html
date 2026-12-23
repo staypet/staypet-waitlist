@@ -78,6 +78,7 @@ input, select, textarea {
   border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; min-height: 44px;
 }
 textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
+#fMemo { min-height: 76px; resize: vertical; }
 .btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 10px 14px; cursor: pointer; text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn.small { padding: 6px 10px; font-size: 13px; min-height: 44px; }
@@ -203,8 +204,8 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
           <select id="fTime"><option>무관</option><option>오전</option><option>오후</option></select>
         </label>
       </div>
-      <label for="fMemo">메모 (선택)<input id="fMemo" maxlength="60" placeholder="예) 클리핑 짧게, 겁이 많아요"></label>
-      <button class="btn primary" type="submit">대기자 등록</button>
+      <label for="fMemo">메모 (선택)<textarea id="fMemo" rows="2" maxlength="60" enterkeyhint="enter" placeholder="예) 클리핑 짧게, 겁이 많아요"></textarea></label>
+      <button id="btnRegister" class="btn primary" type="button">대기자 등록</button>
       <div id="formMsg" class="note" role="status"></div>
     </form>
     <div id="list" class="list"></div>
@@ -903,25 +904,35 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
 
   /* ---------- register form ---------- */
   var formBusy = false;
+  var dupOk = false;
   $("fPhone").addEventListener("input", function (e) { e.target.value = fmtPhone(e.target.value); });
-  $("form").addEventListener("submit", async function (e) {
-    e.preventDefault();
+  /* 등록은 오직 '대기자 등록' 버튼을 눌렀을 때만 한다.
+     메모 등 입력칸에서 키보드의 Enter/'완료' 키를 누를 때 폼이 통째로 제출되어
+     등록·초기화되는 일을 막기 위해, 폼의 기본 제출(submit)은 항상 막는다. */
+  $("form").addEventListener("submit", function (e) { e.preventDefault(); });
+  $("form").addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.keyCode === 13) && e.target && e.target.tagName === "INPUT") e.preventDefault();
+  });
+  $("form").addEventListener("input", function () { dupOk = false; });
+  $("form").addEventListener("change", function () { dupOk = false; });
+  async function registerWaitlist() {
     if (formBusy) return;
     var msg = $("formMsg");
     var dogName = $("fDog").value.trim(), ph = digits($("fPhone").value);
     if (!dogName) { msg.textContent = "아이 이름을 입력해 주세요."; return; }
     if (ph.length < 10 || ph.length > 11) { msg.textContent = "전화번호를 확인해 주세요. 숫자 10~11자리예요."; return; }
-    var dup = state.items.some(function (i) { return digits(i.phone) === ph && i.service === $("fService").value && i.status === "wait"; });
-    if (dup && !e.target.dataset.dupOk) {
+    var svc = $("fService").value;
+    var dup = state.items.some(function (i) { return digits(i.phone) === ph && i.service === svc && i.status === "wait"; });
+    if (dup && !dupOk) {
       msg.textContent = "같은 번호가 같은 서비스로 이미 대기 중이에요. 그래도 등록하려면 한 번 더 누르세요.";
-      e.target.dataset.dupOk = "1"; return;
+      dupOk = true; return;
     }
-    delete e.target.dataset.dupOk;
+    dupOk = false;
     var rec = {
       id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6),
-      dog: dogName, breed: $("fBreed").value, phone: ph, service: $("fService").value,
+      dog: dogName, breed: $("fBreed").value, phone: ph, service: svc,
       staff: $("fStaff").value, day: $("fDay").value, time: $("fTime").value,
-      memo: $("fMemo").value.trim(), status: "wait", createdAt: Date.now(), notifiedAt: null
+      memo: $("fMemo").value.replace(/\s*\n+\s*/g, " ").trim(), status: "wait", createdAt: Date.now(), notifiedAt: null
     };
     formBusy = true; msg.textContent = "등록 중…";
     try {
@@ -939,7 +950,8 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
     } finally {
       formBusy = false;
     }
-  });
+  }
+  $("btnRegister").addEventListener("click", function () { registerWaitlist(); });
 
   /* ---------- notify (취소자리 안내) ---------- */
   function dateParts() {
