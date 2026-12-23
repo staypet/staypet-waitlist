@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="스테이펫 대기">
+<meta name="theme-color" content="#0b7a78">
+<meta name="format-detection" content="telephone=no">
+<title>스테이펫 대기자 리스트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root {
+  --bg: #f1f5f4;
+  --surface: #ffffff;
+  --ink: #14302f;
+  --muted: #5b7170;
+  --line: #d5e0de;
+  --accent: #0b7a78;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefed;
+  --warn: #8a5a00;
+  --warn-soft: #fbecc8;
+  --done: #3d6b3a;
+  --done-soft: #dff0dc;
+  --danger: #b3261e;
+  --font-body: Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1b1b; --surface: #172827; --ink: #e3f0ee; --muted: #94aeab; --line: #2a4140;
+    --accent: #4cc3bf; --accent-ink: #062321; --accent-soft: #1d3a39;
+    --warn: #f0c264; --warn-soft: #3b2f12; --done: #8fd08a; --done-soft: #1f3a1e; --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.5;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  word-break: keep-all;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 22px; font-weight: 900; margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: 16px; font-weight: 700; margin: 0; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.top-btns { display: flex; gap: 6px; }
+.top-btns .btn.small { padding: 6px 10px; font-size: 13px; }
+.count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.count b { color: var(--accent); font-size: 20px; font-weight: 900; }
+.syncbar { font-size: 12px; color: var(--muted); margin-top: -8px; font-variant-numeric: tabular-nums; }
+.banner { background: var(--warn-soft); border: 1px solid var(--warn); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.banner-title { font-weight: 800; }
+.banner-desc { color: var(--ink); }
+.banner-raw { font-size: 12px; opacity: .85; overflow-wrap: anywhere; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--line); padding: 3px; border-radius: 10px; gap: 3px; }
+.tabs button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: 10px; border-radius: 8px; cursor: pointer; min-height: 44px; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .grid2 { grid-template-columns: 1fr; } }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--muted); min-width: 0; }
+input, select, textarea {
+  font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; min-height: 44px;
+}
+textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
+.btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 10px 14px; cursor: pointer; text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.small { padding: 6px 10px; font-size: 13px; min-height: 44px; }
+.btn.danger { color: var(--danger); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.item { display: grid; grid-template-columns: 40px 1fr; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.item.notified { background: var(--warn-soft); }
+.item.booked { background: var(--done-soft); opacity: .8; }
+.no { font-variant-numeric: tabular-nums; font-weight: 900; font-size: 22px; color: var(--accent); text-align: center; line-height: 1.2; }
+.main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.name { font-weight: 700; overflow-wrap: anywhere; }
+.sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.item.notified .chip.warn { background: var(--surface); }
+.chip.done { background: var(--done-soft); color: var(--done); }
+.item.booked .chip.done { background: var(--surface); }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.note { font-size: 13px; color: var(--muted); }
+.rcpt { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink); min-width: 0; }
+.rcpt:first-child { border-top: 0; }
+.rcpt-head { overflow-wrap: anywhere; }
+.rcpt-head .chip { margin-left: 4px; }
+.copyrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 99px; font-size: 14px; font-weight: 700; z-index: 20; max-width: 90vw; }
+/* lock screen */
+.lock { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 30; overflow: auto; }
+.lock-card { width: 100%; max-width: 360px; gap: 12px; }
+.lock-badge { display: inline-block; align-self: center; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 99px; }
+.lock-card h1 { font-size: 21px; text-align: center; }
+.lock-card .note { text-align: center; }
+.lock-card label { text-align: left; }
+.auth-err { min-height: 20px; font-size: 13px; font-weight: 700; color: var(--danger); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: no-preference) { .toast { animation: up .2s ease-out; } @keyframes up { from { opacity: 0; transform: translate(-50%, 8px); } } }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="lock" hidden>
+  <form id="loginForm" class="lock-card card" autocomplete="on">
+    <span class="lock-badge">STAYPET</span>
+    <h1>스테이펫 대기자 리스트</h1>
+    <p class="note">매장 계정으로 로그인해 주세요.</p>
+    <label for="loginEmail">이메일<input id="loginEmail" type="email" inputmode="email" autocomplete="username" required></label>
+    <label for="loginPw">비밀번호<input id="loginPw" type="password" autocomplete="current-password" required></label>
+    <div id="loginErr" class="auth-err" role="alert"></div>
+    <button id="loginBtn" class="btn primary" type="submit">로그인</button>
+    <p class="note">계정은 매장 관리자만 만들 수 있어요.</p>
+  </form>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <div class="top">
+    <h1>스테이펫 대기자 리스트</h1>
+    <div class="top-right">
+      <div class="count">대기 중 <b id="waitCount">0</b>명</div>
+      <div class="top-btns">
+        <button id="refreshBtn" class="btn small" type="button">새로고침</button>
+        <button id="logoutBtn" class="btn small" type="button">로그아웃</button>
+      </div>
+    </div>
+  </div>
+  <div class="syncbar"><span id="syncLabel">로그인하면 불러와요</span><span id="userLabel"></span></div>
+  <div id="connBanner" class="banner" role="alert" hidden></div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabList" aria-selected="true">대기자 목록</button>
+    <button role="tab" id="tabNotify" aria-selected="false">취소자리 안내</button>
+  </div>
+
+  <section id="viewList" class="wrap" style="gap:14px;padding:0;">
+    <form id="form" class="card" autocomplete="off">
+      <h2>대기자 등록</h2>
+      <div class="grid2">
+        <label for="fDog">아이 이름<input id="fDog" required maxlength="20" placeholder="예) 보리"></label>
+        <label for="fBreed">견종
+          <select id="fBreed">
+            <option>말티즈</option><option>푸들</option><option>포메라니안</option><option>믹스견</option>
+            <option>시츄</option><option>비숑프리제</option><option>치와와</option><option>요크셔테리어</option>
+            <option>말티푸</option><option>웰시코기</option><option>미니어처슈나우저</option><option>골든리트리버</option>
+            <option>닥스훈트</option><option>프렌치불독</option><option>시바견</option><option>비글</option>
+            <option>퍼그</option><option>보더콜리</option><option>래브라도리트리버</option><option>사모예드</option>
+            <option>진돗개</option><option>미니핀</option><option>스피츠</option><option>페키니즈</option>
+            <option>코카스파니엘</option><option>파피용</option><option>보스턴테리어</option><option>시베리안허스키</option>
+            <option>꼬똥드툴레아</option><option>라사압소</option><option>기타</option>
+          </select>
+        </label>
+        <label for="fPhone">보호자 전화번호<input id="fPhone" required inputmode="tel" maxlength="14" placeholder="010-1234-5678"></label>
+        <label for="fService">희망 서비스
+          <select id="fService">
+            <option>전체미용</option><option>목위얼</option><option>목욕</option><option>위생</option>
+          </select>
+        </label>
+        <label for="fStaff">담당자
+          <select id="fStaff"><option>무관</option><option>이승신</option><option>박민</option><option>정유겸</option></select>
+        </label>
+        <label for="fDay">희망 요일
+          <select id="fDay">
+            <option>무관</option><option>평일</option><option>주말</option>
+            <option>월</option><option>화</option><option>수</option><option>목</option><option>금</option><option>토</option><option>일</option>
+          </select>
+        </label>
+        <label for="fTime">시간대
+          <select id="fTime"><option>무관</option><option>오전</option><option>오후</option></select>
+        </label>
+      </div>
+      <label for="fMemo">메모 (선택)<input id="fMemo" maxlength="60" placeholder="예) 클리핑 짧게, 겁이 많아요"></label>
+      <button class="btn primary" type="submit">대기자 등록</button>
+      <div id="formMsg" class="note" role="status"></div>
+    </form>
+    <div id="list" class="list"></div>
+  </section>
+
+  <section id="viewNotify" class="wrap" style="gap:14px;padding:0;" hidden>
+    <div class="card">
+      <h2>생긴 취소자리</h2>
+      <div class="grid2">
+        <label for="nService">서비스
+          <select id="nService">
+            <option>전체미용</option><option>목위얼</option><option>목욕</option><option>위생</option>
+          </select>
+        </label>
+        <label for="nWhen">취소 날짜<input id="nWhen" type="date"></label>
+        <label for="nClock">취소 시간<select id="nClock"></select></label>
+      </div>
+      <label for="nStaff">담당자
+        <select id="nStaff"><option value="">전체 보기</option><option>이승신</option><option>박민</option><option>정유겸</option></select>
+      </label>
+      <p class="note">날짜와 시간을 고르면 그 요일·시간대(오전/오후)가 맞거나 '무관'인 대기자만 보여요. 담당자도 같아요.</p>
+      <label for="nMsg">보낼 문구 (문자 보내기를 누르면 이 문구가 미리 채워져요. 직접 고쳐도 돼요)<textarea id="nMsg"></textarea></label>
+    </div>
+
+    <div class="card">
+      <h2>받을 대기자 <span class="count" id="rcptCount"></span></h2>
+      <div id="rcpts"></div>
+      <p class="note">각 대기자 아래 '전화 걸기'나 '문자 보내기'로 연락한 뒤, '안내함'을 눌러 기록하세요.</p>
+    </div>
+  </section>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  /* ---------- Supabase (REST) ---------- */
+  var SUPA_URL = "https://cpgqowtzykjfmlpjgmmr.supabase.co";
+  var SUPA_KEY = "sb_publishable_o28aKgsBNFdwztkjdbT24g_SCDd3cRD";
+  var TABLE_URL = SUPA_URL + "/rest/v1/waitlist";
+
+  var AUTH_URL = SUPA_URL + "/auth/v1";
+  var SESSION_KEY = "sp_web_session_v1";
+  var REFRESH_MS = 10000;
+
+  var state = {
+    items: [],
+    tab: sessionStorage.getItem("sp_web_tab") || "list",
+    msgEdited: false,
+    authed: false,
+    session: null,
+    syncing: false,
+    pendingSync: false,
+    pendingManual: false,
+    connError: null,
+    lastSync: 0,
+    listSig: "",
+    rcptSig: ""
+  };
+  var armed = {};
+  var busy = {};
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function digits(s) { return String(s || "").replace(/\D/g, ""); }
+  function fmtPhone(d) {
+    d = digits(d);
+    if (d.length === 11) return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+    if (d.length === 10) return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
+    return d;
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function toast(t) {
+    var n = $("toast"); n.textContent = t; n.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(function () { n.hidden = true; }, 2400);
+  }
+  function hhmmss(ts) {
+    var d = new Date(ts);
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return (n < 10 ? "0" : "") + n; }).join(":");
+  }
+
+  /* ---------- Auth (Supabase Auth REST: 이메일·비밀번호 로그인) ---------- */
+  function loadSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !s.access_token || !s.refresh_token) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function saveSession(s) {
+    state.session = s;
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function clearSession() {
+    state.session = null;
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  function authError(msg) {
+    var e = new Error(msg);
+    e.authError = true;
+    return e;
+  }
+  async function authFetch(path, method, body, token) {
+    var headers = { "apikey": SUPA_KEY, "Accept": "application/json" };
+    var init = { method: method || "POST", headers: headers, cache: "no-store" };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    if (token) headers["Authorization"] = "Bearer " + token;
+    var res;
+    try {
+      res = await fetch(AUTH_URL + path, init);
+    } catch (e) {
+      var ne = new Error("네트워크에 연결할 수 없어요.");
+      ne.network = true;
+      throw ne;
+    }
+    var text = await res.text();
+    var data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+    if (!res.ok) {
+      var err = new Error((data && (data.msg || data.message || data.error_description)) || ("HTTP " + res.status));
+      err.status = res.status;
+      err.code = data && (data.error_code || data.code || data.error);
+      throw err;
+    }
+    return data;
+  }
+  function sessionFromToken(data) {
+    var now = Date.now();
+    var expiresAt = data.expires_at ? Number(data.expires_at) * 1000 : (now + (Number(data.expires_in) || 3600) * 1000);
+    return {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token || (state.session && state.session.refresh_token) || "",
+      expires_at: expiresAt,
+      email: (data.user && data.user.email) || (state.session && state.session.email) || ""
+    };
+  }
+  async function login(email, password) {
+    var data = await authFetch("/token?grant_type=password", "POST", { email: email, password: password });
+    saveSession(sessionFromToken(data));
+  }
+  var refreshPromise = null;
+  function refreshSession() {
+    if (refreshPromise) return refreshPromise;
+    var cur = state.session || loadSession();
+    if (!cur || !cur.refresh_token) return Promise.reject(authError("로그인이 필요해요."));
+    refreshPromise = (async function () {
+      try {
+        var data = await authFetch("/token?grant_type=refresh_token", "POST", { refresh_token: cur.refresh_token });
+        var s = sessionFromToken(data);
+        saveSession(s);
+        return s;
+      } catch (err) {
+        if (err.status === 400 || err.status === 401 || err.status === 403) {
+          throw authError("로그인이 만료됐어요. 다시 로그인해 주세요.");
+        }
+        throw err;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+    return refreshPromise;
+  }
+  async function validAccessToken(force) {
+    var s = state.session;
+    if (!s) throw authError("로그인이 필요해요.");
+    if (!force && s.expires_at && s.expires_at - Date.now() > 60000) return s.access_token;
+    var ns = await refreshSession();
+    return ns.access_token;
+  }
+
+  /* ---------- REST helpers (로그인 토큰 필수) ---------- */
+  async function api(method, query, body, prefer, retried) {
+    var token = await validAccessToken(false);
+    var headers = { "apikey": SUPA_KEY, "Authorization": "Bearer " + token, "Accept": "application/json" };
+    var init = { method: method, headers: headers, cache: "no-store" };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    if (prefer) headers["Prefer"] = prefer;
+    var res;
+    try {
+      res = await fetch(TABLE_URL + (query || ""), init);
+    } catch (e) {
+      var ne = new Error("네트워크에 연결할 수 없어요.");
+      ne.network = true;
+      throw ne;
+    }
+    if (res.status === 401 && !retried) {
+      await refreshSession();
+      return api(method, query, body, prefer, true);
+    }
+    var text = await res.text();
+    var data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+    if (!res.ok) {
+      var err = new Error((data && (data.message || data.msg)) || ("HTTP " + res.status));
+      err.status = res.status;
+      err.code = data && (data.code || data.error_code);
+      throw err;
+    }
+    return data;
+  }
+  function fromRow(r) {
+    return {
+      id: String(r.id),
+      dog: r.dog || "",
+      breed: r.breed || "",
+      phone: digits(r.phone),
+      service: r.service || "",
+      staff: r.staff || "무관",
+      day: r.day || "무관",
+      time: r.time || "무관",
+      memo: r.memo || "",
+      status: r.status || "wait",
+      createdAt: r.created_at != null ? Number(r.created_at) : 0,
+      notifiedAt: r.notified_at != null ? Number(r.notified_at) : null
+    };
+  }
+  function toRow(it) {
+    return {
+      id: it.id, dog: it.dog, breed: it.breed, phone: it.phone, service: it.service,
+      staff: it.staff, day: it.day, time: it.time, memo: it.memo, status: it.status,
+      created_at: it.createdAt,
+      notified_at: it.notifiedAt == null ? null : it.notifiedAt
+    };
+  }
+  function isConnError(e) {
+    return !!(e && (e.network || e.status === 404 || e.code === "PGRST205"));
+  }
+
+  /* ---------- sync ---------- */
+  function updateSyncLabel() {
+    var s;
+    if (state.syncing) s = "동기화 중…";
+    else if (!state.lastSync) s = "불러오는 중…";
+    else s = (state.connError ? "연결 오류 · " : "") + "마지막 동기화 " + hhmmss(state.lastSync) + " · 10초마다 자동 갱신";
+    $("syncLabel").textContent = s;
+  }
+  function renderBanner() {
+    var b = $("connBanner"), e = state.connError;
+    if (!e) { b.hidden = true; b.textContent = ""; return; }
+    b.textContent = "";
+    var missing = e.code === "PGRST205" || e.status === 404;
+    b.appendChild(el("div", "banner-title", missing ? "Supabase에 waitlist 테이블이 아직 없어요" : "Supabase에 연결하지 못했어요"));
+    b.appendChild(el("div", "banner-desc", missing
+      ? "Supabase SQL Editor에서 안내받은 테이블 생성 SQL을 실행한 뒤 '새로고침'을 눌러 주세요. 실행되면 자동으로 연결돼요."
+      : "인터넷 연결을 확인한 뒤 '새로고침'을 눌러 주세요. 계속 안 되면 아래 오류를 담당자에게 알려 주세요."));
+    b.appendChild(el("div", "banner-raw", "오류: " + (e.code ? e.code + " · " : "") + (e.message || "")));
+    b.hidden = false;
+  }
+
+  async function syncNow(manual) {
+    if (!state.authed) return;
+    if (state.syncing) { state.pendingSync = true; if (manual) state.pendingManual = true; return; }
+    state.syncing = true;
+    updateSyncLabel();
+    try {
+      var rows = await api("GET", "?select=*&order=created_at.asc");
+      if (!state.authed) return;
+      state.items = (Array.isArray(rows) ? rows : []).map(fromRow);
+      state.connError = null;
+      state.lastSync = Date.now();
+      if (manual) toast("새로고침했어요");
+    } catch (err) {
+      if (err.authError) { if (state.authed) forceLogout(err.message); return; }
+      if (!state.authed) return;
+      state.connError = err;
+      state.lastSync = Date.now();
+      if (manual) toast("새로고침 실패: " + (err.code || err.message));
+    } finally {
+      state.syncing = false;
+      if (state.authed) { renderAll(false); updateSyncLabel(); }
+      var ps = state.pendingSync, pm = state.pendingManual;
+      state.pendingSync = false; state.pendingManual = false;
+      if (ps && state.authed) syncNow(pm);
+    }
+  }
+
+  /* ---------- tabs ---------- */
+  function setTab(t) {
+    state.tab = t;
+    try { sessionStorage.setItem("sp_web_tab", t); } catch (e) {}
+    $("tabList").setAttribute("aria-selected", t === "list");
+    $("tabNotify").setAttribute("aria-selected", t === "notify");
+    $("viewList").hidden = t !== "list";
+    $("viewNotify").hidden = t !== "notify";
+    if (t === "notify") renderNotify(true);
+  }
+  $("tabList").onclick = function () { setTab("list"); };
+  $("tabNotify").onclick = function () { setTab("notify"); };
+
+  /* ---------- helpers: links & copy ---------- */
+  function telLink(phone) {
+    var a = el("a", "btn small primary", "전화 걸기");
+    a.href = "tel:" + digits(phone);
+    return a;
+  }
+  function smsHref(phone, body) {
+    var num = digits(phone);
+    if (!body) return "sms:" + num;
+    var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    return "sms:" + num + (isIOS ? "&" : "?") + "body=" + encodeURIComponent(body);
+  }
+  function smsLink(phone, body) {
+    var a = el("a", "btn small sms-link", "문자 보내기");
+    a.href = smsHref(phone, body);
+    a.dataset.phone = digits(phone);
+    return a;
+  }
+  function refreshSmsLinks() {
+    var msg = $("nMsg").value;
+    var links = document.querySelectorAll("#rcpts a.sms-link");
+    for (var i = 0; i < links.length; i++) links[i].href = smsHref(links[i].dataset.phone, msg);
+  }
+  async function copy(text, okMsg) {
+    var ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (e) {}
+    if (!ok) {
+      var t = document.createElement("textarea");
+      t.value = text; t.style.position = "fixed"; t.style.top = "0"; t.style.opacity = "0";
+      document.body.appendChild(t); t.focus(); t.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(t);
+    }
+    toast(ok ? okMsg : "길게 눌러 직접 복사해 주세요");
+  }
+
+  /* ---------- list ---------- */
+  var STATUS = { wait: "대기중", notified: "안내함", booked: "예약완료" };
+  function sorted() {
+    return state.items.slice().sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+  }
+  function itemSig(i) {
+    return [i.id, i.dog, i.breed, i.phone, i.service, i.staff, i.day, i.time, i.memo, i.status, i.createdAt, i.notifiedAt].join("\u001f");
+  }
+  function buildSig(arr) { return arr.map(itemSig).join("\u001e"); }
+
+  function renderAll(force) {
+    renderList(force);
+    if (state.tab === "notify") renderRcpts(force);
+    updateSyncLabel();
+    renderBanner();
+  }
+
+  function renderList(force) {
+    var all = sorted();
+    var waiting = all.filter(function (i) { return i.status === "wait"; });
+    $("waitCount").textContent = waiting.length;
+    var sig = buildSig(all) + "|" + Object.keys(armed).sort().join(",") + "|" + (state.connError ? "E" : "0");
+    if (!force && sig === state.listSig) return;
+    state.listSig = sig;
+
+    var box = $("list"); box.textContent = "";
+    if (!all.length) {
+      box.appendChild(el("div", "empty", state.connError
+        ? "서버에 연결되면 대기자가 여기에 표시돼요."
+        : "아직 대기자가 없어요. 위 양식으로 첫 대기자를 등록해 보세요."));
+      return;
+    }
+    var n = 0;
+    all.forEach(function (it) {
+      var isWait = it.status === "wait";
+      if (isWait) n++;
+      var row = el("div", "item" + (it.status === "notified" ? " notified" : it.status === "booked" ? " booked" : ""));
+      row.appendChild(el("div", "no", isWait ? String(n) : "·"));
+      var main = el("div", "main");
+      main.appendChild(el("div", "name", it.dog || "(이름 없음)"));
+      main.appendChild(el("div", "sub", (it.breed ? it.breed + " · " : "") + fmtPhone(it.phone)));
+      var chips = el("div", "chips");
+      chips.appendChild(el("span", "chip", it.service));
+      chips.appendChild(el("span", "chip", "담당 " + (it.staff || "무관")));
+      chips.appendChild(el("span", "chip", "요일 " + (it.day || "무관")));
+      chips.appendChild(el("span", "chip", "시간 " + (it.time || "무관")));
+      chips.appendChild(el("span", "chip " + (it.status === "notified" ? "warn" : it.status === "booked" ? "done" : ""), STATUS[it.status] || "대기중"));
+      main.appendChild(chips);
+      if (it.memo) main.appendChild(el("div", "sub", it.memo));
+
+      var act = el("div", "row-actions");
+      act.appendChild(telLink(it.phone));
+      act.appendChild(smsLink(it.phone, ""));
+      var cp = el("button", "btn small", "번호 복사"); cp.type = "button";
+      cp.onclick = function () { copy(fmtPhone(it.phone), "번호를 복사했어요"); };
+      act.appendChild(cp);
+      if (it.status !== "booked") {
+        var bk = el("button", "btn small", "예약완료"); bk.type = "button";
+        bk.onclick = async function () {
+          var ok = await setStatus(it.id, "booked");
+          if (ok) toast("예약완료로 기록했어요");
+        };
+        act.appendChild(bk);
+      } else {
+        var rb = el("button", "btn small", "다시 대기"); rb.type = "button";
+        rb.onclick = async function () {
+          var ok = await setStatus(it.id, "wait");
+          if (ok) toast("대기중으로 되돌렸어요");
+        };
+        act.appendChild(rb);
+      }
+      var del = el("button", "btn small danger", armed[it.id] ? "정말 삭제" : "삭제"); del.type = "button";
+      del.onclick = function () {
+        if (!armed[it.id]) {
+          armed[it.id] = true; renderList(true);
+          setTimeout(function () { if (armed[it.id]) { delete armed[it.id]; renderList(true); } }, 3000);
+        } else {
+          removeItem(it.id).then(function (ok) { if (ok) toast("삭제했어요"); });
+        }
+      };
+      act.appendChild(del);
+      main.appendChild(act);
+      row.appendChild(main);
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- writes ---------- */
+  function reportWriteError(err) {
+    if (err.authError) { forceLogout(err.message); return; }
+    if (isConnError(err)) {
+      state.connError = err;
+      renderAll(true);
+    }
+    toast("실패: " + (err.code || err.message));
+  }
+  async function setStatus(id, s) {
+    if (busy[id]) return false;
+    busy[id] = true;
+    var patch = { status: s };
+    if (s === "notified") patch.notified_at = Date.now();
+    if (s === "wait") patch.notified_at = null;
+    try {
+      await api("PATCH", "?id=eq." + encodeURIComponent(id), patch);
+      var it = state.items.find(function (x) { return x.id === id; });
+      if (it) {
+        it.status = s;
+        if (s === "notified") it.notifiedAt = patch.notified_at;
+        if (s === "wait") it.notifiedAt = null;
+      }
+      renderAll(true);
+      syncNow();
+      return true;
+    } catch (err) {
+      reportWriteError(err);
+      return false;
+    } finally {
+      delete busy[id];
+    }
+  }
+  async function removeItem(id) {
+    if (busy[id]) return false;
+    busy[id] = true;
+    try {
+      await api("DELETE", "?id=eq." + encodeURIComponent(id));
+      delete armed[id];
+      state.items = state.items.filter(function (x) { return x.id !== id; });
+      renderAll(true);
+      syncNow();
+      return true;
+    } catch (err) {
+      reportWriteError(err);
+      return false;
+    } finally {
+      delete busy[id];
+    }
+  }
+
+  /* ---------- register form ---------- */
+  var formBusy = false;
+  $("fPhone").addEventListener("input", function (e) { e.target.value = fmtPhone(e.target.value); });
+  $("form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (formBusy) return;
+    var msg = $("formMsg");
+    var dogName = $("fDog").value.trim(), ph = digits($("fPhone").value);
+    if (!dogName) { msg.textContent = "아이 이름을 입력해 주세요."; return; }
+    if (ph.length < 10 || ph.length > 11) { msg.textContent = "전화번호를 확인해 주세요. 숫자 10~11자리예요."; return; }
+    var dup = state.items.some(function (i) { return digits(i.phone) === ph && i.service === $("fService").value && i.status === "wait"; });
+    if (dup && !e.target.dataset.dupOk) {
+      msg.textContent = "같은 번호가 같은 서비스로 이미 대기 중이에요. 그래도 등록하려면 한 번 더 누르세요.";
+      e.target.dataset.dupOk = "1"; return;
+    }
+    delete e.target.dataset.dupOk;
+    var rec = {
+      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6),
+      dog: dogName, breed: $("fBreed").value, phone: ph, service: $("fService").value,
+      staff: $("fStaff").value, day: $("fDay").value, time: $("fTime").value,
+      memo: $("fMemo").value.trim(), status: "wait", createdAt: Date.now(), notifiedAt: null
+    };
+    formBusy = true; msg.textContent = "등록 중…";
+    try {
+      await api("POST", "", toRow(rec), "return=representation");
+      state.items.push(rec);
+      $("fDog").value = ""; $("fPhone").value = ""; $("fMemo").value = "";
+      msg.textContent = ""; toast("대기자를 등록했어요"); $("fDog").focus();
+      renderAll(true);
+      syncNow();
+    } catch (err) {
+      if (err.authError) { forceLogout(err.message); return; }
+      msg.textContent = "저장하지 못했어요: " + (err.code ? err.code + " · " : "") + (err.message || "");
+      if (isConnError(err)) { state.connError = err; renderAll(true); }
+      toast(err.code === "23505" ? "이미 등록된 대기자예요" : "등록 실패");
+    } finally {
+      formBusy = false;
+    }
+  });
+
+  /* ---------- notify (취소자리 안내) ---------- */
+  function dateParts() {
+    var v = $("nWhen").value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return { dow: "", text: "" };
+    var p = v.split("-").map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    var dow = "일월화수목금토".charAt(d.getDay());
+    return { dow: dow, text: p[1] + "월 " + p[2] + "일(" + dow + ")" };
+  }
+  function clockParts() {
+    var v = $("nClock").value;
+    if (!/^\d{2}:\d{2}$/.test(v)) return { half: "", text: "" };
+    var h = parseInt(v.slice(0, 2), 10), m = parseInt(v.slice(3), 10);
+    var half = h < 12 ? "오전" : "오후";
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return { half: half, text: half + " " + h12 + "시" + (m ? " " + m + "분" : "") };
+  }
+  function recipients() {
+    var svc = $("nService").value, day = dateParts().dow, tm = clockParts().half, st = $("nStaff").value;
+    function staffOk(s) { s = s || "무관"; return !st || s === "무관" || s === st; }
+    function dayOk(d) {
+      d = d || "무관";
+      if (!day || d === "무관" || d === day) return true;
+      if (d === "평일") return "월화수목금".indexOf(day) >= 0;
+      if (d === "주말") return "토일".indexOf(day) >= 0;
+      return false;
+    }
+    function timeOk(t) { t = t || "무관"; return !tm || t === "무관" || t === tm; }
+    return sorted().filter(function (i) {
+      return i.status !== "booked" && i.service === svc && dayOk(i.day) && timeOk(i.time) && staffOk(i.staff);
+    });
+  }
+  function composeMsg() {
+    var when = (dateParts().text || "(날짜)") + " " + (clockParts().text || "(시간)");
+    return "안녕하세요, 보호자님 스테이펫입니다. ^^\n" + when +
+      "에 취소자리가 나서 연락드립니다. 일정 괜찮으시면 회신 부탁드립니다.";
+  }
+  function renderRcpts(force) {
+    var list = recipients(), box = $("rcpts");
+    $("rcptCount").textContent = "(" + list.length + "명)";
+    var sig = buildSig(list) + "|" + (state.connError ? "E" : "0");
+    if (!force && sig === state.rcptSig) return;
+    state.rcptSig = sig;
+    box.textContent = "";
+    if (!list.length) {
+      box.appendChild(el("div", "empty", state.connError
+        ? "서버에 연결되면 대기자가 여기에 표시돼요."
+        : "이 조건에 맞는 대기자가 없어요."));
+      return;
+    }
+    var msg = $("nMsg").value;
+    list.forEach(function (i) {
+      var row = el("div", "rcpt");
+      var head = el("div", "rcpt-head");
+      head.appendChild(el("b", null, i.dog || "(이름 없음)"));
+      head.appendChild(document.createTextNode(
+        (i.breed ? " (" + i.breed + ")" : "") + " · " + fmtPhone(i.phone) + " · " + (i.staff || "무관") +
+        " · " + (i.day || "무관") + " " + (i.time || "무관")
+      ));
+      if (i.status === "notified") head.appendChild(el("span", "chip warn", "이미 안내함"));
+      row.appendChild(head);
+      if (i.memo) row.appendChild(el("div", "sub", i.memo));
+
+      var act = el("div", "row-actions");
+      act.appendChild(telLink(i.phone));
+      act.appendChild(smsLink(i.phone, msg));
+      var cp = el("button", "btn small", "번호 복사"); cp.type = "button";
+      cp.onclick = function () { copy(fmtPhone(i.phone), fmtPhone(i.phone) + " 번호를 복사했어요"); };
+      act.appendChild(cp);
+      var cm = el("button", "btn small", "문구 복사"); cm.type = "button";
+      cm.onclick = function () { copy($("nMsg").value, "안내 문구를 복사했어요"); };
+      act.appendChild(cm);
+      if (i.status !== "notified") {
+        var nt = el("button", "btn small", "안내함"); nt.type = "button";
+        nt.onclick = async function () {
+          var ok = await setStatus(i.id, "notified");
+          if (ok) toast("안내함으로 기록했어요");
+        };
+        act.appendChild(nt);
+      } else {
+        var bk = el("button", "btn small", "예약완료"); bk.type = "button";
+        bk.onclick = async function () {
+          var ok = await setStatus(i.id, "booked");
+          if (ok) toast("예약완료로 기록했어요");
+        };
+        act.appendChild(bk);
+      }
+      row.appendChild(act);
+      box.appendChild(row);
+    });
+  }
+  function renderNotify(force) {
+    if (!state.msgEdited) $("nMsg").value = composeMsg();
+    renderRcpts(force);
+  }
+  ["nService", "nWhen", "nClock", "nStaff"].forEach(function (id) {
+    function onChange() {
+      if (!state.msgEdited) $("nMsg").value = composeMsg();
+      refreshSmsLinks();
+      renderRcpts(true);
+    }
+    $(id).addEventListener("input", onChange);
+    $(id).addEventListener("change", onChange);
+  });
+  $("nMsg").addEventListener("input", function () { state.msgEdited = true; refreshSmsLinks(); });
+
+  /* ---------- 30분 단위 시간 선택 ---------- */
+  (function () {
+    var sel = $("nClock");
+    var first = document.createElement("option"); first.value = ""; first.textContent = "시간 선택"; sel.appendChild(first);
+    for (var m = 10 * 60; m <= 20 * 60; m += 30) {
+      var h = Math.floor(m / 60), mm = m % 60;
+      var o = document.createElement("option");
+      o.value = (h < 10 ? "0" : "") + h + ":" + (mm ? "30" : "00");
+      o.textContent = (h < 12 ? "오전 " : "오후 ") + (h % 12 === 0 ? 12 : h % 12) + "시" + (mm ? " 30분" : "");
+      sel.appendChild(o);
+    }
+  })();
+
+  /* ---------- 로그인 / 로그아웃 ---------- */
+  function updateUserLabel() {
+    $("userLabel").textContent = state.session && state.session.email ? "· " + state.session.email : "";
+  }
+  function loginErrorText(err) {
+    var c = err.code || "";
+    if (c === "invalid_credentials") return "이메일 또는 비밀번호가 맞지 않아요.";
+    if (c === "email_not_confirmed") return "이메일 인증이 아직 완료되지 않았어요. 관리자에게 문의해 주세요.";
+    if (c === "over_request_rate_limit" || err.status === 429) return "시도가 너무 많아요. 잠시 후 다시 시도해 주세요.";
+    if (err.network) return "인터넷에 연결할 수 없어요.";
+    return "로그인하지 못했어요: " + (err.message || "오류");
+  }
+  function showLogin(msg) {
+    state.authed = false;
+    $("app").hidden = true;
+    $("loginScreen").hidden = false;
+    $("loginPw").value = "";
+    $("loginErr").textContent = msg || "";
+    $("loginBtn").disabled = false;
+    $("userLabel").textContent = "";
+    setTimeout(function () {
+      try { ($("loginEmail").value ? $("loginPw") : $("loginEmail")).focus(); } catch (e) {}
+    }, 60);
+  }
+  function showApp() {
+    state.authed = true;
+    $("loginScreen").hidden = true;
+    $("app").hidden = false;
+    state.listSig = ""; state.rcptSig = "";
+    updateUserLabel();
+    setTab(state.tab);
+    renderAll(true);
+    syncNow();
+  }
+  function resetLocalData() {
+    state.items = [];
+    armed = {};
+    state.listSig = ""; state.rcptSig = "";
+    state.connError = null;
+    state.pendingSync = false; state.pendingManual = false;
+    $("list").textContent = "";
+    $("rcpts").textContent = "";
+  }
+  function forceLogout(msg) {
+    clearSession();
+    resetLocalData();
+    showLogin(msg || "다시 로그인해 주세요.");
+  }
+  var loginBusy = false;
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (loginBusy) return;
+    var email = $("loginEmail").value.trim(), pw = $("loginPw").value;
+    if (!email || !pw) { $("loginErr").textContent = "이메일과 비밀번호를 입력해 주세요."; return; }
+    loginBusy = true;
+    $("loginBtn").disabled = true;
+    $("loginErr").textContent = "로그인 중…";
+    try {
+      await login(email, pw);
+      $("loginPw").value = "";
+      $("loginErr").textContent = "";
+      showApp();
+    } catch (err) {
+      $("loginErr").textContent = loginErrorText(err);
+      $("loginPw").value = "";
+      try { $("loginPw").focus(); } catch (e2) {}
+    } finally {
+      loginBusy = false;
+      $("loginBtn").disabled = false;
+    }
+  });
+  $("logoutBtn").onclick = async function () {
+    var s = state.session;
+    clearSession();
+    resetLocalData();
+    showLogin("");
+    if (s && s.access_token) {
+      try { await authFetch("/logout", "POST", undefined, s.access_token); } catch (e) {}
+    }
+  };
+  $("refreshBtn").onclick = function () { syncNow(true); };
+
+  /* ---------- auto refresh ---------- */
+  setInterval(function () {
+    if (state.authed && !document.hidden) syncNow(false);
+  }, REFRESH_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && state.authed) syncNow(false);
+  });
+  window.addEventListener("online", function () {
+    if (state.authed) syncNow(false);
+  });
+
+  /* ---------- start ---------- */
+  (async function start() {
+    var s = loadSession();
+    if (!s) { showLogin(""); return; }
+    state.session = s;
+    try {
+      if (!s.expires_at || s.expires_at - Date.now() <= 60000) await refreshSession();
+      var u = await authFetch("/user", "GET", undefined, state.session.access_token);
+      if (u && u.email && state.session.email !== u.email) {
+        state.session.email = u.email;
+        saveSession(state.session);
+      }
+      showApp();
+    } catch (err) {
+      if (err.authError || err.status === 401 || err.status === 403) {
+        forceLogout("로그인이 만료됐어요. 다시 로그인해 주세요.");
+      } else {
+        /* 네트워크 문제 등: 세션을 유지하고 앱을 연 뒤 상단 안내로 알림 */
+        showApp();
+      }
+    }
+  })();
+})();
+</script>
+</body>
+</html>
